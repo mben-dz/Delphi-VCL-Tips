@@ -59,6 +59,13 @@ I discovered a **simple yet effective solution**: **Embed your GPControls on a `
 
 4. **Test the Performance:**  
    - Run your application and observe a significant reduction in flickering and freezing during dynamic operations (like form resize).
+  
+💡 Extra Performance Tip:
+For even smoother rendering, you can host your TIKPageView inside a Direct2D accelerated panel. A great option is Françoi Piette’s [TAcceleratedPanel](https://github.com/fpiette/Direct2DDemo)
+ — just drop it on your form, set it as client, and place your TIKPageView inside. The performance boost may surprise you! 🚀
+
+⚠️ Note: Direct2D is only available on Windows 7 and later. See the Embarcadero DocWiki: [Using the Direct2D Canvas
+ for details on platform support](https://docwiki.embarcadero.com/RADStudio/Athens/en/Using_the_Direct2D_Canvas).
 
   
 ## Final Thoughts
