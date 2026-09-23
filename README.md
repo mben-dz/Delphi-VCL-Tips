@@ -81,6 +81,97 @@ https://github.com/user-attachments/assets/239d0eec-4666-4693-bec7-423902102045
 
 
 ## Closing Notes
+</details>
+
+
+<details>
+<summary>Tip2: Styling the System-Owned Areas (TDateTimePicker, Menus) with Vcl.Styles.Utils 🎨</summary>
+
+**Author:** [MBenDelphi](https://www.facebook.com/MBen.Delphi)  
+<a href="https://www.facebook.com/MBen.Delphi" target="_blank" rel="noopener noreferrer">Author: MBenDelphi</a>
+
+**Date:** [23/September/2026]
+
+**Problem:**  
+Standard VCL Styles don't fully theme every native Windows control. `TDateTimePicker`'s dropdown calendar, in particular, keeps its native Windows appearance (light background, default font, generic dropdown arrow) even after `TStyleManager.TrySetStyle` is applied to the rest of the form. The same goes for popup/system menus — without hooking, they render with plain Windows theming instead of matching your dark style. This happens because Windows spawns these as separate top-level popup windows that VCL's normal owner-draw styling pipeline never touches.
+
+## Before / After
+
+| | Before (native theme) | After (hooked, matches app style) |
+|---|---|---|
+| **`TDateTimePicker` dropdown** | <img src="https://github.com/user-attachments/assets/8a5950db-041e-41ac-bbf3-1985be7456ae" width="260"/> | <img src="https://github.com/user-attachments/assets/4eeab32a-1b50-4034-8674-5bab1445b1f8" width="260"/> |
+| **Tray popup menu** | <img src="https://github.com/user-attachments/assets/7c363beb-6c59-40f1-9304-508a82e6e8e0" width="260"/> | <img src="https://github.com/user-attachments/assets/0f66e652-e5b7-44f1-a83d-ff69849a5a02" width="260"/> |
+
+
+**Solution:**  
+The [`vcl-styles-utils`](https://github.com/RRUZ/vcl-styles-utils) library (by Rodrigo Ruz) ships hook units that extend style coverage into these native/system-owned surfaces by intercepting the relevant window procedures — but it depends on [`DDetours`](https://github.com/MahdiSafsafi/DDetours) (by Mahdi Safsafi) for the actual detouring mechanism, which is a **separate repo you need to grab on its own**; it isn't bundled with `vcl-styles-utils`.
+
+Add both to your `.dpr` **uses** clause, right after `Vcl.Themes` and `Vcl.Styles`:
+
+```pascal
+program YourProjectName;
+
+uses
+  Vcl.Forms,
+  Vcl.Themes,
+  Vcl.Styles,
+  // StylesUtils Units...
+  Vcl.Styles.Utils.Menus in 'Vcl.Styles.Utils.Menus.pas',
+  Vcl.Styles.UxTheme in 'Vcl.Styles.UxTheme.pas',
+  Vcl.Styles.Hooks in 'Vcl.Styles.Hooks.pas',
+  Vcl.Styles.Utils.Graphics in 'Vcl.Styles.Utils.Graphics.pas',
+  Vcl.Styles.Utils.SysControls in 'Vcl.Styles.Utils.SysControls.pas',
+  Vcl.Styles.Utils.SysStyleHook in 'Vcl.Styles.Utils.SysStyleHook.pas',
+  // Delphi Detours (required dependency, separate repo)
+  DDetours in 'DDetours.pas',
+  InstDecode in 'InstDecode.pas';
+// your proj Units ..
+  Main.View in 'Main.View.pas' {MainView};
+
+{$R *.res}
+
+begin
+  Application.Initialize;
+  Application.MainFormOnTaskbar := True;
+  TStyleManager.TrySetStyle('Windows11 Polar Dark');
+  Application.CreateForm(TMainView, MainView);
+  Application.Run;
+end.
+```
+
+## Dependencies
+
+This fix relies on two separate repos, not one:
+
+- **[vcl-styles-utils](https://github.com/RRUZ/vcl-styles-utils)** (RRUZ) — provides the `Vcl.Styles.Utils.*` hook units listed above.
+- **[DDetours](https://github.com/MahdiSafsafi/DDetours)** (MahdiSafsafi) — the detouring engine those hook units depend on for `DDetours.pas` / `InstDecode.pas`. Clone/download it separately and add its source path to your project (or copy the two units alongside your `.dpr`).
+
+Get both, put their paths on your library/search path (or reference the units directly as shown), then build in this order:
+1. `DDetours` (dependency, must compile first)
+2. `vcl-styles-utils` hook units
+3. Your application
+
+## Why This Works
+
+- **`Vcl.Styles.Utils.SysStyleHook`** subclasses native/system-drawn windows (like the `TDateTimePicker` dropdown) and repaints them using the active VCL Style's colors/metrics instead of the OS theme.
+- **`Vcl.Styles.Hooks`** + **`Vcl.Styles.UxTheme`** intercept `UxTheme` API calls at a lower level, redirecting theme-drawing requests from Windows common controls into the VCL Styles engine.
+- **`Vcl.Styles.Utils.Menus`** extends styling coverage to menu-related native drawing (popup/system menus).
+- **`DDetours`/`InstDecode`** provide the underlying detouring mechanism the hook units use to intercept those native calls at runtime — without it, the hook units won't compile or link.
+
+## How to Implement
+
+1. Get [`vcl-styles-utils`](https://github.com/RRUZ/vcl-styles-utils) and [`DDetours`](https://github.com/MahdiSafsafi/DDetours) — two separate downloads/clones.
+2. Add the units above to your `.dpr`, in the order shown — order matters, since some units register hooks in their `initialization` sections that later units depend on.
+3. Keep `TStyleManager.TrySetStyle(...)` as your only style-loading call — the hook units activate automatically once loaded, no extra code needed in most cases.
+4. Rebuild and test any native-popup controls (`TDateTimePicker`, `TMonthCalendar`, popup/system menus) across your target Windows versions.
+
+⚠️ **Note:** This hooks into undocumented Windows behavior via detours — test thoroughly across target Windows versions (10 vs 11 render some controls differently), and be aware this can occasionally conflict with other UI-hooking libraries or accessibility tools running in-process.
+
+⚠️ **Scope limit:** This does **not** cover the native system menu / title bar (Alt+Space, right-click on caption). That's drawn by the Windows DWM non-client area, entirely outside both VCL's owner-draw pipeline and these hooks. The only fix there is going fully borderless (`BorderStyle := bsNone`) and building a custom-drawn caption bar with your own popup menu standing in for the system menu.
+
+## Closing Notes
+
+</details>
 
 We hope this tip helps you improve your Delphi VCL app development experience. Stay tuned for more tips!
 
